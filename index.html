@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>攀爬跑酷 V2</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', sans-serif;
+            background: #87CEEB;
+            touch-action: none; /* 防止手機瀏覽器默認的滑動/縮放行為 */
+        }
+
+        .game-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        canvas {
+            border-radius: 16px;
+            border: 4px solid #5d4037;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            display: block;
+            background-color: #fff;
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            pointer-events: none;
+            z-index: 10;
+        }
+        
+        #status-container {
+            position: absolute;
+            top: 20px;
+            text-align: center;
+            width: 95%;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #4e342e;
+            text-shadow: 2px 2px 0px rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            box-sizing: border-box;
+            z-index: 5;
+        }
+
+        .item-display {
+            font-size: 0.8em;
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 5px 15px;
+            border-radius: 20px;
+            border: 2px solid #ff6f00;
+            color: #ff6f00;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        #ui-container {
+            background-color: rgba(255, 248, 225, 0.95);
+            padding: 30px 40px;
+            border-radius: 24px;
+            border: 5px solid #6d4c41;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            max-width: 90%;
+            pointer-events: all;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        #ui-container h1 {
+            margin: 0 0 10px 0;
+            font-size: 3em;
+            color: #388e3c;
+            text-shadow: 2px 2px 0px rgba(255,255,255,0.5);
+        }
+        
+        #ui-container h1.win-title {
+            color: #FFD700;
+            text-shadow: 2px 2px 0px #d84315;
+        }
+
+        #ui-container p {
+            margin: 0 0 25px 0;
+            font-size: 1.2em;
+            color: #5d4037;
+            line-height: 1.6;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .button {
+            padding: 12px 28px;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(to bottom, #9ccc65, #7cb342);
+            border: none;
+            border-bottom: 4px solid #558b2f;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.1s;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .button:active {
+            transform: translateY(4px);
+            border-bottom: 0px solid transparent;
+        }
+        
+        .button.gemini-button {
+            background: linear-gradient(to bottom, #ab47bc, #8e24aa);
+            border-bottom: 4px solid #6a1b9a;
+        }
+
+        #gemini-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+        
+        #gemini-modal.visible {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .gemini-content {
+            background: #fff;
+            padding: 30px;
+            border-radius: 20px;
+            width: 85%;
+            max-width: 550px;
+            text-align: left;
+            position: relative;
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+        
+        #gemini-modal.visible .gemini-content {
+            transform: translateY(0);
+        }
+
+        .gemini-content h2 {
+            margin-top: 0;
+            color: #6a1b9a;
+            font-size: 1.8em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .gemini-content #gemini-response {
+            min-height: 100px;
+            max-height: 300px;
+            overflow-y: auto;
+            line-height: 1.8;
+            color: #37474f;
+            background: #f3e5f5;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.05em;
+            white-space: pre-wrap; 
+        }
+
+        .gemini-content .close-button {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #eee;
+            border: none;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            font-size: 20px;
+            cursor: pointer;
+            color: #666;
+            transition: background 0.2s;
+        }
+        
+        .gemini-content .close-button:hover {
+            background: #ddd;
+            color: #333;
+        }
+
+        @media (max-width: 600px) {
+            #ui-container { padding: 20px; width: 85%; }
+            #ui-container h1 { font-size: 2.2em; }
+            .button { width: 100%; margin-bottom: 10px; }
+            #status-container { font-size: 1.1em; top: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="status-container" style="display: none;">
+            <span id="score-text">分數: 0</span>
+            <span id="jetpack-display" class="item-display" style="opacity: 0;">🚀 燃料: 0%</span>
+        </div>
+
+        <div class="overlay" id="ui-container-wrapper">
+             <div id="ui-container">
+                <h1 id="ui-title">攀爬跑酷 V2</h1>
+                <p id="ui-text">
+                    使用 <b>方向鍵</b> 或 <b>WASD</b> 移動<br>
+                    按 <b>空白鍵</b> 跳躍 (可二段跳)<br>
+                    按 <b>W/↑</b> 使用噴射背包
+                </p>
+                <div class="button-group">
+                    <button class="button" id="startButton">開始冒險</button>
+                    <button class="button gemini-button" id="geminiButton" style="display: none;">✨ AI 創意關卡</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="gemini-modal">
+        <div class="gemini-content">
+            <button class="close-button" id="closeGeminiModal">&times;</button>
+            <h2>✨ AI 遊戲設計師</h2>
+            <div id="gemini-response">正在連線至創意中樞...</div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusContainer = document.getElementById('status-container');
+        const scoreText = document.getElementById('score-text');
+        const jetpackDisplay = document.getElementById('jetpack-display');
+        const uiContainerWrapper = document.getElementById('ui-container-wrapper');
+        const uiContainer = document.getElementById('ui-container');
+        const uiTitle = document.getElementById('ui-title');
+        const uiText = document.getElementById('ui-text');
+        const startButton = document.getElementById('startButton');
+        const geminiButton = document.getElementById('geminiButton');
+        const geminiModal = document.getElementById('gemini-modal');
+        const geminiResponse = document.getElementById('gemini-response');
+        const closeGeminiModal = document.getElementById('closeGeminiModal');
+
+        // --- 遊戲參數與常數 ---
+        const CONSTANTS = {
+            GRAVITY: 0.5,
+            JUMP_FORCE: 14,
+            SPEED: 6,
+            MAX_FUEL: 240,
+            SCORE_HORIZONTAL: 5000,
+            SCORE_WIN: 12000,
+            COLORS: {
+                PLAYER_BODY: '#ff7043',
+                PLAYER_HEAD: '#ffe0b2',
+                PLATFORM_NORMAL: '#795548',
+                PLATFORM_STEP: '#bdbdbd',
+                BOMB: '#d32f2f',
+                JETPACK: '#0288d1'
+            }
+        };
+
+        let gameState = {
+            player: {},
+            platforms: [],
+            bombs: [],
+            jetpacks: [],
+            horizontalPlatforms: [],
+            score: 0,
+            displayScore: 0, // 用於平滑顯示分數
+            maxScore: 0,
+            mode: 'vertical', // 'vertical' or 'horizontal'
+            isGameOver: true,
+            isPaused: false,
+            cameraY: 0
+        };
+
+        let keys = { right: false, left: false, up: false, down: false };
+
+        // --- 事件監聽 ---
+        const handleKeyDown = (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                jump();
+            }
+        };
+
+        const handleKeyUp = (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') keys.down = false;
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('keyup', handleKeyUp);
+        
+        // 觸控支援
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault(); // 防止滾動
+            jump();
+            // 簡單的左右控制邏輯：點擊螢幕左半邊向左，右半邊向右 (這是一個簡化的觸控方案)
+            const touchX = e.touches[0].clientX;
+            const screenMiddle = window.innerWidth / 2;
+            if (touchX < screenMiddle) { keys.left = true; keys.right = false; }
+            else { keys.right = true; keys.left = false; }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            keys.left = false;
+            keys.right = false;
+        });
+
+        startButton.addEventListener('click', () => resetGame());
+        geminiButton.addEventListener('click', getAiLevelIdea);
+        closeGeminiModal.addEventListener('click', () => geminiModal.classList.remove('visible'));
+        window.addEventListener('resize', resizeCanvas);
+
+        function resizeCanvas() {
+            const maxWidth = 800;
+            const maxHeight = 600;
+            
+            // 保持比例
+            let w = window.innerWidth;
+            let h = window.innerHeight;
+            
+            if (w > maxWidth) w = maxWidth;
+            if (h > maxHeight) h = maxHeight;
+
+            canvas.width = w;
+            canvas.height = h;
+
+            if (gameState.isGameOver) {
+                draw(); // 重繪背景
+            }
+        }
+
+        // --- 核心邏輯 ---
+
+        function initPlayer() {
+            return {
+                width: 40, height: 40,
+                x: canvas.width / 2 - 20, y: canvas.height - 150,
+                dx: 0, dy: 0,
+                speed: CONSTANTS.SPEED,
+                jumpForce: CONSTANTS.JUMP_FORCE,
+                grounded: false,
+                fuel: 0,
+                jumps: 0,
+                facing: 'right',
+                animFrame: 0
+            };
+        }
+
+        function resetGame() {
+            gameState.score = 0;
+            gameState.displayScore = 0;
+            gameState.mode = 'vertical';
+            setupLevel();
+            startGameLoop();
+        }
+
+        function setupLevel() {
+            gameState.isGameOver = false;
+            gameState.player = initPlayer();
+            gameState.platforms = [];
+            gameState.bombs = [];
+            gameState.jetpacks = [];
+            gameState.horizontalPlatforms = [];
+            
+            // 初始介面隱藏
+            uiContainerWrapper.style.display = 'none';
+            statusContainer.style.display = 'flex';
+
+            if (gameState.mode === 'vertical') {
+                const startPlat = { x: canvas.width / 2 - 60, y: canvas.height - 60, width: 120, height: 20, type: 'normal' };
+                gameState.platforms.push(startPlat);
+                gameState.player.x = startPlat.x + 40;
+                gameState.player.y = startPlat.y - gameState.player.height;
+                
+                // 預生成平台
+                for (let i = 0; i < 12; i++) spawnVerticalPlatform();
+            } else {
+                // 橫向模式設置
+                const startPlat = { x: 50, y: canvas.height - 100, width: 200, height: 20, color: '#4caf50' };
+                gameState.horizontalPlatforms.push(startPlat);
+                gameState.player.x = startPlat.x + 50;
+                gameState.player.y = startPlat.y - gameState.player.height;
+                
+                while(gameState.horizontalPlatforms.length > 0 && 
+                      gameState.horizontalPlatforms[gameState.horizontalPlatforms.length - 1].x < canvas.width * 2) {
+                    spawnHorizontalPlatform();
+                }
+            }
+        }
+
+        function startGameLoop() {
+            if (!gameState.isGameOver) {
+                update();
+                draw();
+                requestAnimationFrame(startGameLoop);
+            }
+        }
+
+        function jump() {
+            if (gameState.isGameOver) return;
+            
+            const p = gameState.player;
+            if (p.jumps < 2) {
+                p.dy = -p.jumpForce;
+                p.grounded = false;
+                p.jumps++;
+            }
+        }
+
+        function update() {
+            const p = gameState.player;
+            
+            // 模式切換檢查
+            if (gameState.mode === 'vertical' && gameState.score >= CONSTANTS.SCORE_HORIZONTAL) {
+                gameState.mode = 'horizontal';
+                setupLevel(); // 重新設置為橫向，但保留分數
+                // 顯示過場文字 (可以加個特效，這裡簡單處理)
+                return; 
+            }
+
+            // 勝利檢查
+            if (gameState.score >= CONSTANTS.SCORE_WIN) {
+                gameWin();
+                return;
+            }
+
+            // 物理與移動
+            if (gameState.mode === 'vertical') updateVertical();
+            else updateHorizontal();
+
+            // 更新最高分
+            gameState.maxScore = Math.max(gameState.maxScore, gameState.score);
+            
+            // UI 更新
+            gameState.displayScore += (gameState.score - gameState.displayScore) * 0.1;
+            scoreText.textContent = `分數: ${Math.floor(gameState.displayScore)}`;
+            
+            if (p.fuel > 0) {
+                jetpackDisplay.style.opacity = 1;
+                jetpackDisplay.textContent = `🚀 燃料: ${Math.floor((p.fuel / CONSTANTS.MAX_FUEL) * 100)}%`;
+            } else {
+                jetpackDisplay.style.opacity = 0;
+            }
+        }
+
+        function updateVertical() {
+            const p = gameState.player;
+            
+            // 噴射背包
+            if (keys.up && p.fuel > 0) {
+                p.dy -= 0.8;
+                p.fuel--;
+                p.grounded = false;
+                if (p.dy < -p.jumpForce) p.dy = -p.jumpForce;
+                // 粒子效果可以在 draw 處理
+            }
+
+            // 左右移動
+            if (keys.left) { p.dx = -p.speed; p.facing = 'left'; }
+            else if (keys.right) { p.dx = p.speed; p.facing = 'right'; }
+            else { p.dx = 0; }
+
+            p.x += p.dx;
+            p.dy += CONSTANTS.GRAVITY;
+            p.y += p.dy;
+
+            // 邊界穿梭
+            if (p.x + p.width < 0) p.x = canvas.width;
+            else if (p.x > canvas.width) p.x = -p.width;
+
+            // 平台碰撞
+            let onGround = false;
+            if (p.dy > 0) { // 只有下落時偵測
+                gameState.platforms.forEach(plat => {
+                    if (p.x + p.width > plat.x + 5 && 
+                        p.x < plat.x + plat.width - 5 &&
+                        p.y + p.height > plat.y && 
+                        p.y + p.height < plat.y + 20) {
+                            
+                        p.grounded = true;
+                        p.dy = 0;
+                        p.y = plat.y - p.height;
+                        p.jumps = 0;
+                        onGround = true;
+
+                        if (plat.type === 'break' && !plat.broken) {
+                            plat.timer = (plat.timer || 0) + 1;
+                            if (plat.timer > 30) plat.broken = true;
+                        }
+                    }
+                });
+            }
+            if (!onGround) p.grounded = false;
+
+            // 物品碰撞
+            gameState.bombs.forEach(b => {
+                const dist = Math.hypot((p.x + p.width/2) - b.x, (p.y + p.height/2) - b.y);
+                if (dist < p.width/2 + b.radius) gameOver();
+            });
+
+            gameState.jetpacks = gameState.jetpacks.filter(j => {
+                if (p.x < j.x + j.width && p.x + p.width > j.x &&
+                    p.y < j.y + j.height && p.y + p.height > j.y) {
+                    p.fuel = CONSTANTS.MAX_FUEL;
+                    return false; // 移除
+                }
+                return true;
+            });
+
+            // 鏡頭捲動 (只要玩家超過畫面中間)
+            if (p.y < canvas.height / 2) {
+                const offset = canvas.height / 2 - p.y;
+                p.y += offset;
+                gameState.score += offset;
+                gameState.platforms.forEach(plat => plat.y += offset);
+                gameState.bombs.forEach(b => b.y += offset);
+                gameState.jetpacks.forEach(j => j.y += offset);
+                
+                // 清理與生成
+                gameState.platforms = gameState.platforms.filter(p => p.y < canvas.height);
+                gameState.bombs = gameState.bombs.filter(b => b.y < canvas.height);
+                gameState.jetpacks = gameState.jetpacks.filter(j => j.y < canvas.height);
+                
+                while (gameState.platforms.length < 12) spawnVerticalPlatform();
+            }
+
+            if (p.y > canvas.height) gameOver();
+        }
+
+        function updateHorizontal() {
+            const p = gameState.player;
+            const scrollSpeed = 4 + (gameState.score - CONSTANTS.SCORE_HORIZONTAL) / 2000; // 隨分數變快
+
+            p.dy += CONSTANTS.GRAVITY * 1.2; // 橫向模式重力稍大
+            p.y += p.dy;
+            p.x += scrollSpeed; // 自動卷軸推動玩家邏輯位置（實際上是世界在動）
+
+            // 這裡的邏輯反轉：玩家X在畫面中其實不變（或微調），是世界向左動
+            // 但為了簡單，讓玩家X增加，然後鏡頭跟隨
+            const cameraTarget = canvas.width / 3;
+            if (p.x > cameraTarget) {
+                const shift = p.x - cameraTarget;
+                p.x -= shift;
+                gameState.score += shift;
+                gameState.horizontalPlatforms.forEach(plat => plat.x -= shift);
+            }
+
+            // 碰撞
+            let onGround = false;
+            gameState.horizontalPlatforms.forEach(plat => {
+                 if (p.dy > 0 &&
+                    p.x + p.width > plat.x && p.x < plat.x + plat.width &&
+                    p.y + p.height > plat.y && p.y + p.height < plat.y + 25) {
+                    p.grounded = true;
+                    p.dy = 0;
+                    p.y = plat.y - p.height;
+                    p.jumps = 0;
+                    onGround = true;
+                }
+            });
+            if (!onGround) p.grounded = false;
+
+            // 清理與生成
+            gameState.horizontalPlatforms = gameState.horizontalPlatforms.filter(p => p.x + p.width > -100);
+            const lastPlat = gameState.horizontalPlatforms[gameState.horizontalPlatforms.length - 1];
+            if (lastPlat && lastPlat.x < canvas.width + 100) spawnHorizontalPlatform();
+
+            if (p.y > canvas.height || p.x + p.width < 0) gameOver();
+        }
+
+        function spawnVerticalPlatform() {
+            const lastY = gameState.platforms.length > 0 ? gameState.platforms[gameState.platforms.length - 1].y : canvas.height;
+            const y = lastY - (80 + Math.random() * 40);
+            const w = 80 + Math.random() * 60;
+            const x = Math.random() * (canvas.width - w);
+            
+            const type = (Math.random() < 0.2 && gameState.score > 1000) ? 'break' : 'normal';
+            
+            gameState.platforms.push({ x, y, width: w, height: 20, type, broken: false });
+
+            if (Math.random() < 0.3 && gameState.score > 1500 && type !== 'break') {
+                gameState.bombs.push({ x: x + w/2, y: y - 15, radius: 10 });
+            }
+            if (Math.random() < 0.05 && type !== 'break') {
+                gameState.jetpacks.push({ x: x + w/2 - 10, y: y - 40, width: 20, height: 25 });
+            }
+        }
+
+        function spawnHorizontalPlatform() {
+            const lastPlat = gameState.horizontalPlatforms[gameState.horizontalPlatforms.length - 1];
+            const dist = 100 + Math.random() * 150;
+            const x = lastPlat.x + lastPlat.width + dist;
+            let y = lastPlat.y + (Math.random() - 0.5) * 200;
+            
+            // 限制 Y 軸
+            y = Math.max(100, Math.min(canvas.height - 100, y));
+            const w = 100 + Math.random() * 200;
+            
+            // 顏色隨高度變化
+            let color = '#81c784'; // 草地
+            if (y < canvas.height * 0.3) color = '#90caf9'; // 天空塊
+            else if (y > canvas.height * 0.7) color = '#795548'; // 泥土
+
+            gameState.horizontalPlatforms.push({ x, y, width: w, height: 20, color });
+        }
+
+        // --- 繪圖 ---
+
+        function draw() {
+            // 背景漸層
+            const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            if (gameState.mode === 'vertical') {
+                if (gameState.score < 2000) { gradient.addColorStop(0, '#87CEEB'); gradient.addColorStop(1, '#E0F7FA'); }
+                else if (gameState.score < 4000) { gradient.addColorStop(0, '#4FC3F7'); gradient.addColorStop(1, '#B2EBF2'); }
+                else { gradient.addColorStop(0, '#1A237E'); gradient.addColorStop(1, '#64B5F6'); }
+            } else {
+                gradient.addColorStop(0, '#FFF9C4'); gradient.addColorStop(1, '#FFCC80'); // 黃昏感
+            }
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 繪製物體
+            if (gameState.mode === 'vertical') {
+                gameState.platforms.forEach(p => {
+                    if (p.broken) return;
+                    ctx.fillStyle = p.type === 'break' ? CONSTANTS.COLORS.PLATFORM_STEP : CONSTANTS.COLORS.PLATFORM_NORMAL;
+                    
+                    // 抖動效果
+                    let dx = 0;
+                    if (p.type === 'break' && p.timer > 0) dx = (Math.random() - 0.5) * 5;
+                    
+                    ctx.beginPath();
+                    ctx.roundRect(p.x + dx, p.y, p.width, p.height, 5);
+                    ctx.fill();
+                    
+                    // 裝飾紋理
+                    ctx.fillStyle = 'rgba(0,0,0,0.1)';
+                    ctx.fillRect(p.x + dx, p.y + p.height - 5, p.width, 5);
+                });
+
+                gameState.bombs.forEach(b => {
+                    ctx.fillStyle = CONSTANTS.COLORS.BOMB;
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    // 炸彈高光
+                    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+                    ctx.beginPath();
+                    ctx.arc(b.x - 3, b.y - 3, b.radius/3, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                gameState.jetpacks.forEach(j => {
+                    ctx.fillStyle = CONSTANTS.COLORS.JETPACK;
+                    ctx.beginPath();
+                    ctx.roundRect(j.x, j.y, j.width, j.height, 4);
+                    ctx.fill();
+                    // 火箭細節
+                    ctx.fillStyle = '#ff9800';
+                    ctx.fillRect(j.x + 5, j.y + 5, j.width - 10, j.height - 10);
+                });
+            } else {
+                gameState.horizontalPlatforms.forEach(p => {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.roundRect(p.x, p.y, p.width, p.height, 5);
+                    ctx.fill();
+                });
+            }
+
+            drawPlayer();
+        }
+
+        function drawPlayer() {
+            const p = gameState.player;
+            const x = p.x;
+            const y = p.y;
+            const w = p.width;
+            const h = p.height;
+            
+            // 噴射火焰
+            if (keys.up && p.fuel > 0 && gameState.mode === 'vertical') {
+                ctx.fillStyle = `rgba(255, ${Math.random() * 200}, 0, 0.7)`;
+                ctx.beginPath();
+                ctx.moveTo(x + 10, y + h);
+                ctx.lineTo(x + w/2, y + h + 15 + Math.random()*10);
+                ctx.lineTo(x + w - 10, y + h);
+                ctx.fill();
+            }
+
+            // 身體 (圓角矩形)
+            ctx.fillStyle = CONSTANTS.COLORS.PLAYER_BODY;
+            ctx.beginPath();
+            // 壓縮效果：跳躍拉長，落地壓扁
+            let drawH = h;
+            let drawW = w;
+            let drawY = y;
+            let drawX = x;
+
+            if (Math.abs(p.dy) > 5) { // 跳躍中拉長
+                drawH = h * 1.1;
+                drawW = w * 0.9;
+                drawX = x + (w - drawW)/2;
+            } else if (p.grounded && Math.abs(p.dx) > 1) { // 跑步輕微壓扁
+                drawH = h * 0.95;
+                drawW = w * 1.05;
+                drawY = y + (h - drawH);
+                drawX = x + (w - drawW)/2;
+            }
+
+            ctx.roundRect(drawX, drawY, drawW, drawH, 8);
+            ctx.fill();
+            
+            // 陰影
+            ctx.fillStyle = 'rgba(0,0,0,0.1)';
+            ctx.beginPath();
+            ctx.roundRect(drawX + 4, drawY + 4, drawW - 8, drawH - 8, 4);
+            ctx.fill();
+
+            // 眼睛
+            ctx.fillStyle = 'white';
+            const eyeSize = 8;
+            const eyeY = drawY + 10;
+            let eyeXOffset = p.facing === 'right' ? 8 : -8;
+            
+            // 眼白
+            ctx.beginPath();
+            ctx.arc(drawX + drawW/2 + eyeXOffset, eyeY, eyeSize, 0, Math.PI * 2);
+            ctx.arc(drawX + drawW/2 - 4, eyeY, eyeSize, 0, Math.PI * 2); // 另一隻眼稍微靠近
+            ctx.fill();
+
+            // 眼珠
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(drawX + drawW/2 + eyeXOffset + (p.facing === 'right'?2:-2), eyeY, 3, 0, Math.PI * 2);
+            ctx.arc(drawX + drawW/2 - 4 + (p.facing === 'right'?2:-2), eyeY, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // 嘴巴 (驚訝或開心)
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            if (p.dy < -2) {
+                // 跳躍時嘴巴張開 O
+                 ctx.arc(drawX + drawW/2 + (p.facing === 'right'?2:-2), drawY + 25, 3, 0, Math.PI * 2);
+            } else {
+                // 微笑
+                ctx.arc(drawX + drawW/2 + (p.facing === 'right'?2:-2), drawY + 22, 5, 0.2, Math.PI - 0.2);
+            }
+            ctx.stroke();
+        }
+
+        // --- 遊戲狀態管理 ---
+
+        function gameOver() {
+            gameState.isGameOver = true;
+            uiContainerWrapper.style.display = 'flex';
+            statusContainer.style.display = 'none';
+            
+            uiTitle.textContent = "遊戲結束";
+            uiTitle.className = "";
+            uiText.innerHTML = `本次得分: <b>${Math.floor(gameState.score)}</b><br>最高得分: ${Math.floor(gameState.maxScore)}`;
+            startButton.textContent = "再次挑戰";
+            geminiButton.style.display = 'inline-block';
+        }
+
+        function gameWin() {
+            gameState.isGameOver = true;
+            uiContainerWrapper.style.display = 'flex';
+            statusContainer.style.display = 'none';
+            
+            uiTitle.textContent = "傳說達成！";
+            uiTitle.className = "win-title";
+            uiText.innerHTML = `太強了！你已經征服了這片天空。<br>最終得分: <b>${Math.floor(gameState.score)}</b>`;
+            startButton.textContent = "重新開始";
+            geminiButton.style.display = 'inline-block';
+        }
+
+        // --- Gemini API 整合 ---
+
+        async function getAiLevelIdea() {
+            geminiResponse.textContent = '正在呼叫 AI 創意總監...';
+            geminiModal.classList.add('visible');
+
+            const score = Math.floor(gameState.maxScore);
+            const prompt = `
+                玩家在一個名為「攀爬跑酷」的HTML5遊戲中獲得了 ${score} 分。
+                遊戲有垂直攀爬和橫向跑酷兩種模式。
+                請扮演一位幽默且富有想像力的資深遊戲設計師，用繁體中文回答：
+                1. 給予玩家一句簡短的評語（根據分數高低，如果很高就稱讚，很低就鼓勵）。
+                2. 發想一個全新的「瘋狂關卡」概念，包含：
+                   - 關卡名稱
+                   - 視覺主題（例如：糖果工廠、霓虹賽博龐克、深海遺跡）
+                   - 一個特殊的物理機制或障礙物（例如：重力反轉按鈕、會消失的幽靈磚塊、追逐玩家的岩漿巨獸）。
+                請保持回答在 150 字以內，格式清晰。
+            `;
+
+            try {
+                // 注意：在實際部署時，不應將 API Key 暴露在前端。
+                // 這裡遵循指示使用空字串，執行環境會自動注入。
+                const apiKey = ""; 
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                    // 簡單的打字機效果
+                    geminiResponse.textContent = "";
+                    let i = 0;
+                    const typeWriter = () => {
+                        if (i < text.length) {
+                            geminiResponse.textContent += text.charAt(i);
+                            i++;
+                            setTimeout(typeWriter, 20); // 打字速度
+                        }
+                    };
+                    typeWriter();
+                } else {
+                    geminiResponse.textContent = "AI 似乎在打盹，沒有回應...";
+                }
+
+            } catch (err) {
+                console.error("Gemini Error:", err);
+                geminiResponse.textContent = "連線失敗，請檢查網路或 API 設定。\n(錯誤: " + err.message + ")";
+            }
+        }
+
+        // 初始調整大小
+        resizeCanvas();
+        // 繪製初始畫面
+        resetGame();
+        gameState.isGameOver = true; // 強制進入標題畫面狀態
+        gameState.platforms = []; 
+        gameState.horizontalPlatforms = [];
+        draw(); // 畫背景
+        uiContainerWrapper.style.display = 'flex'; // 顯示標題
+
+    </script>
+</body>
+</html>
